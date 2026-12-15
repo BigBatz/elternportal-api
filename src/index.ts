@@ -764,12 +764,17 @@ class ElternPortalApiClient {
       }
 
       // row might contain note about 'Keine Vertretungen'
-      if (table.has('tr:nth-child(2) td[align=center]:contains(Keine Vertretungen)').length > 0) {
+      // (position varies: since Dec 2026 the portal omits the header row on such days)
+      if (table.find('td:contains("Keine Vertretungen")').length > 0) {
         // The day explicitly states there are no substitutions; skip but keep iterating.
         return;
       }
 
       const headerRow = table.find("tr.vp_plan_head").first();
+      if (headerRow.length === 0) {
+        // Without a header row the table holds no substitution entries.
+        return;
+      }
       const headerCells = headerRow.find("td");
       const columnIndex = new Map<string, number>();
       headerCells.each((cellIndex, cell) => {
@@ -839,9 +844,14 @@ class ElternPortalApiClient {
         const periodRaw = getCellText(periodIndex);
         const period = Number.parseInt(periodRaw, 10);
 
+        // Skip informational/empty rows that carry no lesson number.
+        if (Number.isNaN(period)) {
+          return;
+        }
+
         vertretungsplan.substitutions.push({
           date: substitutionDate,
-          period: Number.isNaN(period) ? 0 : period,
+          period,
           originalTeacher: getCellText(originalTeacherIndex),
           substituteTeacher: getCellText(substituteTeacherIndex),
           originalClass: originalSubject || substituteSubject,
